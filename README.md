@@ -18,21 +18,67 @@ Adapters are example definitions and must be tested with your installed client; 
 ## Adopt in an existing project
 Merge POM plugins, `.mvn/jvm.config` (needed by Error Prone), PMD rules and the SpotBugs filter into your existing build (do not replace its parent or dependency management). Add `@NullMarked` package by package so NullAway can be adopted incrementally. Copy the contract, policy and relevant adapter files; adapt package-specific ArchUnit tests. Start with a baseline, triage findings and require CI checks on protected branches. Workflows pin actions to full commit SHAs and verify tool downloads by checksum; Dependabot proposes updates. Choose a license before a public release.
 
-## Included / not yet enforced
-Each concern has one gating tool; see the ownership table in `docs/policy.md`.
+## Architecture
+> Use AI for engineering judgment. Use deterministic tools for enforcement. Use tests and measurements for evidence.
 
-| Where | Tools |
-|---|---|
-| `./mvnw -B clean verify` | Maven Enforcer, Error Prone, NullAway + JSpecify, JUnit 5, Mockito, ArchUnit, Spotless, PMD, SpotBugs + FindSecBugs, JaCoCo gate (80% line, 70% branch), CycloneDX SBOM |
-| `.github/workflows/quality.yml` | The Maven gate above, with reports uploaded |
-| `.github/workflows/security.yml` | Gitleaks (full history), Trivy on the SBOM (also daily) |
-| `.github/workflows/codeql.yml` | CodeQL `security-extended` |
-| `.github/dependabot.yml` | Weekly Maven and GitHub Actions updates |
-| Application | Actuator (health and probes only), graceful shutdown |
+| Layer | What it is here | Authority |
+|---|---|---|
+| 1. Engineering instructions | `AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, `docs/policy.md` | Guidance the agent reads; not enforcement |
+| 2. Skills | `implement-feature`, `quality-gate`, `security-audit`, `performance-audit`, `database-change`, `production-readiness` | Repeatable procedures |
+| 3. Specialist reviewers | security, performance, spring, architecture, reliability (incl. concurrency), test, operations, dependency | Advisory, read-only; findings need evidence or a test |
+| 4. Deterministic gates | `./mvnw -B clean verify` plus CI scans (see the table below) | Blocking |
+| 5. CI/CD enforcement | GitHub Actions, branch protection, human approval | Blocking |
 
-Also included: 8 reviewer definitions and 6 skills per client, seeded review examples and an evaluation plan.
+Order matters: the coding agent runs the cheap deterministic gates first and fixes failures, then risk-relevant reviewers look only at code that already passes. A failure at any layer returns to the coding agent. Reviewers never relax a gate, and an AI review that is missing, malformed or incomplete is not a pass.
 
-Not wired (add when needed, see adoption tiers in `docs/policy.md`): Testcontainers, PIT, JMH, Gatling/k6, OpenRewrite, container image scanning, OpenTelemetry, real database or authentication tests, automatic agent orchestration. GitHub branch protection, secret-scanning push protection and code-scanning settings must be enabled in the repository settings.
+## Toolset reference
+Status: **Gate** fails `./mvnw verify` · **CI gate** fails a GitHub workflow · **Included** present but not blocking · **Planned** add when the project needs it (see adoption tiers in `docs/policy.md`) · **Not used** deliberately left out. Each concern has exactly one gating owner (ownership table in `docs/policy.md`).
+
+| Tool | Purpose | Priority | Status in this repo | Where / how |
+|---|---|---|---|---|
+| Spotless | Automatic code formatting | Essential | Gate | `spotless:check` in `verify`; `./mvnw spotless:apply` to fix |
+| Google Java Format | Consistent Java formatting | Essential | Gate | Formatter used by Spotless |
+| Checkstyle | Naming and conventions beyond formatting | Recommended | Not used | Overlaps Spotless (layout) and PMD (naming); add PMD naming rules instead |
+| SpotBugs | Bytecode-level bug detection | Essential | Gate | `spotbugs:check`, effort Max, threshold Low |
+| PMD | Source-level analysis, inefficient patterns | Essential | Gate | `config/pmd/ruleset.xml` (focused baseline; expand after triage) |
+| FindSecBugs | Java security vulnerability patterns | Essential | Gate | SpotBugs plugin; one documented exclusion in `config/spotbugs/exclude.xml` |
+| Maven Enforcer | Java, Maven and dependency constraints | Essential | Gate | Java ≥ 25, Maven ≥ 3.9, pinned plugins, no dynamic versions, dependency convergence |
+| OWASP Dependency-Check | Vulnerable dependencies | Essential (SCA) | Not used | SCA is owned by Trivy (no NVD API key needed); use Dependency-Check only as a replacement owner |
+| Gitleaks | Hardcoded secrets | Essential | CI gate | `security.yml`, full git history; also enable GitHub push protection |
+| ArchUnit | Architectural boundaries | Essential | Gate | `ArchitectureTest`: layers, package placement, no field injection, no generic exceptions, no `System.out` or JUL |
+| JUnit 5 | Unit testing | Essential | Gate | Unit, HTTP (`MockMvcTester`) and Actuator exposure tests |
+| Mockito | Mock-based testing | Recommended | Included | From `spring-boot-starter-test`; agent attached explicitly for JDK 21+ |
+| JaCoCo | Code coverage | Essential | Gate | Minimum 80% line, 70% branch (`coverage.*.minimum` in `pom.xml`; may only rise) |
+| Testcontainers | Real database and infrastructure tests | Recommended | Planned | With the first database, cache or broker (Spring Boot `@ServiceConnection`) |
+| Error Prone | Compile-time bug detection | Recommended | Gate | `maven-compiler-plugin`; needs `.mvn/jvm.config` |
+| NullAway / JSpecify | Null-safety enforcement and annotations | Recommended | Gate | JSpecify mode, `@NullMarked` packages |
+| PIT | Mutation testing | Advanced | Planned | Opt-in profile and nightly job; starting target 70% mutation score |
+| CodeQL | Deeper static security analysis | Recommended | CI gate | `codeql.yml`, `security-extended` queries |
+| JMH | JVM microbenchmarking | Recommended | Planned | `benchmarks/` module with the first measured hot path |
+| JFR | JVM profiling | Recommended | Included | Built into the JDK: `-XX:StartFlightRecording=duration=60s,filename=app.jfr` |
+| Gatling / k6 | Load and performance testing | Recommended | Planned | Pre-release job against a deployed service |
+| OpenRewrite | Automated Java and Spring modernization | Advanced | Planned | Manual `rewrite:dryRun`; never bound to the build |
+| SonarQube | Centralized quality reporting | Optional | Not used | Dashboard only if your organization runs it; must not become a second gate |
+| CycloneDX | Software bill of materials | Recommended | Gate | Configured by the Boot parent; `META-INF/sbom/application.cdx.json` |
+| Trivy | Vulnerability, container and config scanning | Recommended | CI gate | `security.yml`: scans the SBOM (HIGH/CRITICAL with a fix), daily. Image scan planned with the first Dockerfile |
+| Dependabot / Renovate | Dependency updates | Recommended | Included | `.github/dependabot.yml` (Maven and Actions, weekly). Renovate only if not on GitHub |
+| Spring Boot Actuator | Operational health and metrics | Recommended | Included | Health and probes only; `ActuatorExposureTest` guards the exposure |
+| Micrometer / OpenTelemetry | Observability | Recommended | Included / Planned | Micrometer comes with Actuator (metrics not exposed over HTTP); OpenTelemetry with the first collector |
+
+### What the tools do not catch
+Deterministic tools only match the patterns they encode. Checked against this build:
+
+| Sample | PMD | SpotBugs | Error Prone |
+|---|---|---|---|
+| `Integer.valueOf(x).intValue()` | `UnnecessaryBoxing` | – | – |
+| `Integer.valueOf(value.intValue())` (unbox then rebox) | `UnnecessaryBoxing` | `BX_UNBOXING_IMMEDIATELY_REBOXED` | – |
+| `Long total = 0L; for (long v : values) total += v;` | – | – | – |
+| `orderRepository.findById(id)` without an owner or tenant check (IDOR) | – | – | – |
+
+The boxed accumulator in a loop and missing object-level authorization pass every static gate. Those belong to the performance and security reviewers, backed by a JMH measurement or a cross-customer access test. See `examples/seeded-defects.md`.
+
+### Not yet in the repository
+Automatic risk-based reviewer selection, a shared JSON schema for reviewer output, `database-reviewer`, `api-reviewer` and `code-reviewer`, Claude Code hooks and pre-commit/pre-push hooks, `CODEOWNERS` for gate configuration, an installer with Essential/Standard/Enterprise profiles, executable defect examples and the A/B/C/D experiment results (`docs/experiment.md`). GitHub branch protection, secret-scanning push protection and code scanning must be enabled in the repository settings.
 
 ## References
 - https://spotbugs.readthedocs.io/en/stable/maven.html
