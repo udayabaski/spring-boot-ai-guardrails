@@ -6,7 +6,7 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>4.0.10</version>
+    <version>4.2.0</version>
     <relativePath/>
   </parent>
 
@@ -17,14 +17,14 @@
   <properties>
     <java.version>25</java.version>
     <!-- Tool versions not managed by the Spring Boot parent. Dependabot keeps these current. -->
-    <archunit.version>1.4.1</archunit.version>
+    <archunit.version>1.5.1</archunit.version>
     <errorprone.version>2.53.0</errorprone.version>
     <nullaway.version>0.14.4</nullaway.version>
-    <spotless-maven-plugin.version>3.1.0</spotless-maven-plugin.version>
+    <spotless-maven-plugin.version>3.12.0</spotless-maven-plugin.version>
     <maven-pmd-plugin.version>3.28.0</maven-pmd-plugin.version>
     <spotbugs-maven-plugin.version>4.10.5.0</spotbugs-maven-plugin.version>
     <findsecbugs.version>1.14.0</findsecbugs.version>
-    <jacoco.version>0.8.14</jacoco.version>
+    <jacoco.version>0.8.16</jacoco.version>
     <!-- Coverage gate. Raise as the baseline improves; never lower it to make a build pass. -->
     <coverage.line.minimum>0.80</coverage.line.minimum>
     <coverage.branch.minimum>0.70</coverage.branch.minimum>
