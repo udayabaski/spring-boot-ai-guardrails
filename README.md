@@ -10,7 +10,7 @@ Install JDK 25. Maven is not required: `./mvnw` (or `mvnw.cmd` on Windows) downl
 The first command formats files. The second runs Maven Enforcer, Error Prone and NullAway at compile time, unit/HTTP/architecture tests, Spotless, PMD, SpotBugs with FindSecBugs and the JaCoCo coverage gate, and writes a CycloneDX SBOM to `target/classes/META-INF/sbom/`. Inspect output under `target/`. The sample is a tiny public price-calculation endpoint (`GET /subtotal`) showing a validated, bounded request record, RFC 9457 problem-detail 400 responses, HTTP-level negative tests and a health-only Actuator surface with liveness/readiness probes. It is not a production application or security implementation: it intentionally omits persistence and authentication; do not deploy as-is. Plugin compatibility was checked with JDK 25.0.4 and Maven 3.9.16 on 2026-11-27.
 
 ## AI integrations
-- Claude Code: `CLAUDE.md`, `.claude/agents/`, `.claude/skills/`.
+- Claude Code: `CLAUDE.md`, `.claude/agents/`, `.claude/skills/`, and hooks in `.claude/settings.json`: edits to quality-gate files need human approval, and edited Java files are formatted with Spotless.
 - Codex: `AGENTS.md`, `.codex/agents/`, `.agents/skills/`.
 - Copilot: `.github/copilot-instructions.md`, `.github/agents/`, `.github/skills/`.
 Adapters are example definitions and must be tested with your installed client; tool names, discovery and orchestration vary. Read-only reviewer intent is not a security boundary; configure runtime permissions. All three skill copies contain the same instructions. Update them together.
@@ -78,7 +78,7 @@ Deterministic tools only match the patterns they encode. Checked against this bu
 The boxed accumulator in a loop and missing object-level authorization pass every static gate. Those belong to the performance and security reviewers, backed by a JMH measurement or a cross-customer access test. See `examples/seeded-defects.md`.
 
 ### Not yet in the repository
-Automatic risk-based reviewer selection, a shared JSON schema for reviewer output, `database-reviewer`, `api-reviewer` and `code-reviewer`, Claude Code hooks and pre-commit/pre-push hooks, `CODEOWNERS` for gate configuration, an installer with Essential/Standard/Enterprise profiles, executable defect examples and the A/B/C/D experiment results (`docs/experiment.md`). GitHub branch protection, secret-scanning push protection and code scanning must be enabled in the repository settings.
+Automatic risk-based reviewer selection, a shared JSON schema for reviewer output, `database-reviewer`, `api-reviewer` and `code-reviewer`, git pre-commit/pre-push hooks, equivalent edit hooks for Codex and Copilot, an installer with Essential/Standard/Enterprise profiles, executable defect examples and the A/B/C/D experiment results (`docs/experiment.md`). GitHub branch protection (required checks and "Require review from Code Owners", which activates `.github/CODEOWNERS`), secret-scanning push protection and code scanning must be enabled in the repository settings. See "Protecting the gates" in `docs/policy.md`.
 
 ## References
 - https://spotbugs.readthedocs.io/en/stable/maven.html

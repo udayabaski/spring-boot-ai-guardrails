@@ -45,6 +45,25 @@ Each rule has exactly one gating owner. Other tools may report the same issue, b
 ## Merge policy
 All checks in `quality.yml`, `security.yml` and `codeql.yml` are required in branch protection; prevent agents from self-approving policy changes. Coverage minimums live in `pom.xml` and may only rise; set performance thresholds after establishing a baseline. Fail closed on missing required evidence.
 
+## Protecting the gates
+Agents must not change the definition of success to achieve success. Gate configuration is protected at three levels, from weakest to strongest:
+
+| Level | Mechanism | What it does | Limitation |
+|---|---|---|---|
+| Agent session | `.claude/hooks/protect-gates.sh` (PreToolUse) | Edits to gate files become a permission prompt with a reason | Guardrail only: shell commands can still write files; other clients need their own equivalent |
+| Repository | `.github/CODEOWNERS` | Changes to gate files need code-owner review | Effective only with the branch-protection setting below |
+| Branch | Branch protection on `main` | Required checks and "Require review from Code Owners"; no direct pushes, no force pushes | A sole maintainer cannot approve their own PR; use a second reviewer or a documented admin bypass |
+
+Protected paths: `pom.xml`, `.mvn/`, `mvnw*`, `config/`, `.github/workflows/`, `.github/dependabot.yml`, `.github/CODEOWNERS`, `.gitleaksignore`, `.trivyignore`, `AGENTS.md`, `CLAUDE.md`, `docs/policy.md`, `.claude/settings.json`, `.claude/hooks/` and `ArchitectureTest`. Keep the hook and CODEOWNERS lists in sync.
+
+## Feedback loop
+| Gate | When | Checks |
+|---|---|---|
+| Post-edit hook | After an agent edits a Java file | Spotless formats the file (`.claude/hooks/format-java.sh`) |
+| Local verify | Before commit or push | `./mvnw -B clean verify` |
+| Pull request | CI | `quality.yml`, `security.yml`, `codeql.yml` |
+| Nightly | Scheduled | Trivy against new CVEs (`security.yml`); add PIT here when adopted |
+
 A finding exception (SpotBugs exclude filter, `.trivyignore`, `.gitleaksignore`, PMD/Error Prone suppression, lowered threshold) needs a tracked owner, reason, compensating control, expiry and human approval, recorded next to the exclusion. Never silently suppress findings.
 
 ## Risk routing
